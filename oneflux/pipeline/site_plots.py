@@ -20,6 +20,7 @@ NOTES
 import sys
 import os
 import logging
+import textwrap
 import numpy
 
 import matplotlib
@@ -141,6 +142,43 @@ def auxnee_plots(csv_path, out_path="aux_plots.png", hh_csv=None, yy_csv=None, l
     log.info("reading csv: %s", csv_path)
     df = pd.read_csv(csv_path)
     log.info("csv loaded: %d rows, %d columns", df.shape[0], df.shape[1])
+
+    # ---------------------------------------------------------------
+    # Every row needed by plots 1, 2 and 3a must be present in the file.
+    # All the missing ones are reported before aborting.
+    # ---------------------------------------------------------------
+    required_rows = [
+        ("GRP_UST_THR", ["USTAR_PERCENTILE", "USTAR_THRESHOLD", "USTAR_VERSION", "USTAR_PERCENTILE_YEAR",
+                         "USTAR_MP_SUCCESS_RUN", "USTAR_MP_SUCCESS_RUN_YEAR",
+                         "USTAR_CP_SUCCESS_RUN", "USTAR_CP_SUCCESS_RUN_YEAR"]),
+        ("GRP_FLUX_REF", ["REF_VARIABLE", "REF_TIME_RESOLUTION", "REF_VERSION", "REF_YEAR", "REF_USTAR_THRESHOLD"]),
+    ]
+    missing_rows = False
+    for group, variables in required_rows:
+        present = set(df.loc[df["VARIABLE_GROUP"] == group, "VARIABLE"])
+        for variable in variables:
+            if variable not in present:
+                log.error("no rows found for %s / %s in the input file", group, variable)
+                missing_rows = True
+
+    # specific values needed inside the rows found above
+    required_values = [
+        ("GRP_FLUX_REF", "REF_VARIABLE", "NEE"),
+        ("GRP_FLUX_REF", "REF_TIME_RESOLUTION", "HH"),
+        ("GRP_FLUX_REF", "REF_VERSION", "CUT"),
+        ("GRP_FLUX_REF", "REF_VERSION", "VUT"),
+        ("GRP_UST_THR", "USTAR_VERSION", "CUT"),
+        ("GRP_UST_THR", "USTAR_VERSION", "VUT"),
+    ]
+    for group, variable, value in required_values:
+        sub = df[(df["VARIABLE_GROUP"] == group) & (df["VARIABLE"] == variable)]
+        if len(sub) and not (sub["DATAVALUE"].astype(str).str.strip() == value).any():
+            log.error("no rows found with %s / %s = %s in the input file", group, variable, value)
+            missing_rows = True
+
+    if missing_rows:
+        log.error("required rows missing from the input file; aborting")
+        raise SystemExit(1)
 
     def to_wide(group):
         """One row per GROUP_ID, one column per VARIABLE, for a VARIABLE_GROUP."""
@@ -267,7 +305,7 @@ def auxnee_plots(csv_path, out_path="aux_plots.png", hh_csv=None, yy_csv=None, l
     log.info("building figure (GridSpec, 3 stacked plots)")
     figure = plt.figure()
     site_prefix = "%s " % siteid if siteid else ""
-    figure.text(.5, .97, "%sAUXNEE %d-%d - u* threshold diagnostics" % (site_prefix, years[0], years[-1]),
+    figure.text(.5, .97, "%s%d-%d - u* threshold diagnostics" % (site_prefix, years[0], years[-1]),
                 horizontalalignment="center", fontsize="x-large")
     figure.set_figwidth(6)
     figure.set_figheight(13)
@@ -427,7 +465,7 @@ def auxnee_plots(csv_path, out_path="aux_plots.png", hh_csv=None, yy_csv=None, l
 
     log.info("saving figure to %s", out_path)
     fig.savefig(out_path, dpi=150)
-    log.info("done: %s (years: %s)", out_path, years)
+    log.info("Plot created: '%s' (years: %s)", out_path, years)
     return out_path
 
 
@@ -514,14 +552,15 @@ def scatterRegrPlot(axes_gs = None,dict_v=None,x_name=None,x_name_qc=None,y_name
     
     unique_v = numpy.unique(x_qc[~numpy.isnan(x_qc)])
     to_replace = numpy.nan
+    qc_messages = []
     for x_u in unique_v:
         if x_u == 0:
             continue
-        log.debug("time resolution HH, variable: %s; %d value%s equal to %f (paired value%s in %s and %s replaced with numpy.nan)" % (x_name_qc,
-            (x_qc == x_u).sum(),
-            's' if (x_qc == x_u).sum() > 1 else '',x_u,
-            's' if (x_qc == x_u).sum() > 1 else '',x_name,y_name)
-        )
+        n_replaced = (x_qc == x_u).sum()
+        qc_message = "time resolution HH, variable: %s; %d / %d values (%.2f%%) equal to %f (paired values in %s and %s replaced with numpy.nan)" % (
+            x_name_qc, n_replaced, len(x_qc), 100.0 * n_replaced / len(x_qc), x_u, x_name, y_name)
+        log.debug(qc_message)
+        qc_messages.append(qc_message)
         x[x_qc == x_u] = to_replace
         y[x_qc == x_u] = to_replace
     
@@ -552,6 +591,36 @@ def scatterRegrPlot(axes_gs = None,dict_v=None,x_name=None,x_name_qc=None,y_name
         
     axes_gs.set_xlabel('{l} (HH)'.format(l=str_x))
     
+    # regression and correlation need at least 2 valid paired values: when there are
+    # none (e.g. QC flag equal to -9999 everywhere) the plot is created empty and
+    # reports the reason on the plot itself instead of stopping the pipeline
+    if mask.sum() < 2:
+        if qc_messages:
+            error_msg = '\n'.join(qc_messages)
+        else:
+            error_msg = "no valid paired values in %s and %s (%d valid)" % (x_name, y_name, mask.sum())
+        log.warning("slope plot '%s' vs '%s' not computed: %s" % (x_name, y_name, error_msg))
+        axes_gs.text(0.5, 0.5, '\n'.join(textwrap.fill(line, 45) for line in error_msg.split('\n')),
+                     transform=axes_gs.transAxes, ha='center', va='center', fontsize=7, color='red')
+        axes_gs.set_title('regression not computed: no valid data')
+        axes_gs.set_xticks([])
+        axes_gs.set_yticks([])
+        return axes_gs
+
+    # linear regression
+    m, q = numpy.polyfit(x[mask], y[mask], 1)
+    # correlation
+    r, p_value = stats.pearsonr(x[mask], y[mask])
+
+    if p_value < 0.001:
+        p_str = "***"
+    elif p_value < 0.01:
+        p_str = "**"
+    elif p_value < 0.05:
+        p_str = "*"
+    else:
+        p_str = "n.s."  # Not Significant
+
     # Scatter plot 
     axes_gs.scatter(x, y, color="grey", alpha=1)
     # Linear regression line
