@@ -566,21 +566,7 @@ def scatterRegrPlot(axes_gs = None,dict_v=None,x_name=None,x_name_qc=None,y_name
     
     # Remove the positions where at least one of the two arrays is numpy.nan
     mask = ~numpy.isnan(x) & ~numpy.isnan(y)
-    
-    # linear regression
-    m, q = numpy.polyfit(x[mask], y[mask], 1)
-    # correlation
-    r, p_value = stats.pearsonr(x[mask], y[mask])
-    
-    if p_value < 0.001:
-        p_str = "***"
-    elif p_value < 0.01:
-        p_str = "**"
-    elif p_value < 0.05:
-        p_str = "*"
-    else:
-        p_str = "n.s."  # Not Significant
-    
+
     axes_gs.set_ylabel('{l} (HH)'.format(l=y_name))
     if x_name.endswith('_F'):
         str_x = '_'.join(x_name.split('_')[:-1]) + '_MEAS'
