@@ -22,6 +22,8 @@
 
 /* v1.012 */
 #include <time.h>
+#include <errno.h>
+#include <limits.h>
 
 #include "types.h"
 #include "dataset.h"
@@ -115,6 +117,10 @@ static const char banner[] =	"\nustar_mp "PROGRAM_VERSION"\n"
 								"(builded on "__DATE__" at "__TIME__ " with "COMPILER")\n"
 								"(use -h parameter for more information)\n";
 static const char notes[] = "-- processed on %s with ustar_mp "PROGRAM_VERSION" compiled using "COMPILER" on "__DATE__" at "__TIME__"\n";
+
+/* v1.012 */
+static const char notes_seed[] = "-- using random seed: %u\n";
+
 static const char *modes[6] = {	"-- ustar threshold by season (forward mode)\n\n",
 								"-- ustar threshold by season (forward mode 2)\n\n",
 								"-- ustar threshold by season (forward mode 3)\n\n",
@@ -1281,6 +1287,11 @@ int main(int argc, char *argv[]) {
 		/* write notes */
 		sprintf(buffer, notes, get_datetime_in_timestamp_format());
 		fputs(buffer, f);
+
+		/* v1.012 */
+		if ( ! no_random_seed )
+			fprintf(f, notes_seed, random_seed);
+				
 		for ( y = 0; y < ut->details_count; y++ ) {
 			if ( ut->details[y] ) {
 				for ( i = 0; i < ut->details[y]->notes_count; i++ ) {
