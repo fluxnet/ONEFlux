@@ -19,6 +19,12 @@
 #include <ctype.h>
 #include <signal.h>
 #include <assert.h>
+
+/* v1.012 */
+#include <time.h>
+#include <errno.h>
+#include <limits.h>
+
 #include "types.h"
 #include "dataset.h"
 #include "ustar.h"
@@ -27,7 +33,7 @@
 #include "../../compiler.h"
 
 /* constants */
-#define PROGRAM_VERSION		"v1.01"
+#define PROGRAM_VERSION		"v1.012"
 
 /* static global variables */
 static char *input_path;
@@ -59,6 +65,11 @@ static PREC *threshold_valid_back_mode_2_container;
 static PREC *threshold_valid_back_mode_3_container;
 static SEASONS_GROUP *seasons_group;
 
+/* v1.012 */
+static int no_random_seed = 0;										/* default is off */
+static int use_custom_random_seed = 0;								/* default is off */
+static unsigned int random_seed = 0;
+
 /* global variables */
 char *program_path = NULL;											/* mandatory */
 char *output_path = NULL;											/* mandatory */
@@ -75,7 +86,6 @@ int no_back_mode_3 = 1;												/* default is on */
 int bootstrapping_times = BOOTSTRAPPING_TIMES;						/* see types.h */
 int percentile_check = 0;											/* default is off */
 int percentile_value = PERCENTILE_CHECK;							/* see types.h */
-int no_random_seed = 0;												/* default is off */
 int seasons_group_allow_duplicates = 0;								/* default is off */
 int seasons_group_by_user = 0;										/* default is off */
 int window_size_forward_mode = WINDOWS_SIZE_FOR_FORWARD_MODE;		/* see types.h */
@@ -107,6 +117,10 @@ static const char banner[] =	"\nustar_mp "PROGRAM_VERSION"\n"
 								"(builded on "__DATE__" at "__TIME__ " with "COMPILER")\n"
 								"(use -h parameter for more information)\n";
 static const char notes[] = "-- processed on %s with ustar_mp "PROGRAM_VERSION" compiled using "COMPILER" on "__DATE__" at "__TIME__"\n";
+
+/* v1.012 */
+static const char notes_seed[] = "-- using random seed: %u\n";
+
 static const char *modes[6] = {	"-- ustar threshold by season (forward mode)\n\n",
 								"-- ustar threshold by season (forward mode 2)\n\n",
 								"-- ustar threshold by season (forward mode 3)\n\n",
@@ -183,6 +197,7 @@ static char msg_usage[] =	"How to use: ustar_mp parameter\n\n"
 							"                            create a 4 seasons dataset with december at begin\n"
 							"                            no duplicates allowed\n"
 							"    -seasons_group_allow_duplicates -> allow duplicates for months\n"
+							"    -seed=N -> set random seed\n"
 							"    -threshold_check=N -> set threshold check (default: %g)\n\n";
 
 /* errors */
@@ -511,6 +526,58 @@ static int set_int_value(char *arg, char *param, void *p) {
 	return 1;
 }
 
+/* v1.012 */
+static unsigned int convert_string_to_uint(const char *const string, int *const error) {
+	unsigned int value = 0;
+	double d;
+	char *p = NULL;
+
+	/* reset */
+	*error = 0;
+
+	if ( !string ) {
+		*error = 1;
+		return 0;
+	}
+
+	errno = 0;
+	d = strtod(string, &p);
+	if ( string == p || *p || errno ) {
+		*error = 1;
+		return 0;
+	}
+
+	if ( d != d || d < 0.0 || d > (double)UINT_MAX ) {
+		*error = 1;
+		return 0;
+	}
+
+	value = (unsigned int)d;
+	return value;
+}
+
+/* v1.012 */
+static int set_seed_value(char *arg, char *param, void *p) {
+	int u;
+	int error;
+
+	if ( !param ) {
+		printf(err_arg_needs_param, arg);
+		return 0;
+	}
+	u = convert_string_to_uint(param, &error);
+	if ( error ) {
+		printf(err_unable_to_convert_value_for, param, arg);
+		return 0;
+	}
+
+	random_seed = u;
+	use_custom_random_seed = 1;
+	
+	/* ok */
+	return 1;
+}
+
 /* */
 static int set_prec_value(char *arg, char *param, void *p) {
 	PREC d;
@@ -731,6 +798,10 @@ int main(int argc, char *argv[]) {
 		{ "back_mode_3", enable_arg, &no_back_mode_3 },
 		{ "threshold_check", set_prec_value, &threshold_check },
 		{ "seasons_group_allow_duplicates", disable_arg, &seasons_group_allow_duplicates },
+
+		/* v1.012 */
+		{ "seed", set_seed_value, NULL },
+
 		{ "h", show_help, NULL },
 		{ "help", show_help, NULL },
 		{ "?", show_help, NULL },
@@ -916,8 +987,17 @@ int main(int argc, char *argv[]) {
 		}
 	}
 
-	/* init random seed */
-	init_random_seed();
+	/* v1.012 */
+	if ( no_random_seed ) {
+		puts(err_no_random_seed);
+	} else {
+		if ( ! use_custom_random_seed )
+			random_seed = (unsigned int)time(NULL);
+		
+		srand(random_seed);
+
+		printf("random seed = %u\n", random_seed);
+	}
 
 	/* reset */
 	files_processed_count = 0;
@@ -1207,6 +1287,11 @@ int main(int argc, char *argv[]) {
 		/* write notes */
 		sprintf(buffer, notes, get_datetime_in_timestamp_format());
 		fputs(buffer, f);
+
+		/* v1.012 */
+		if ( ! no_random_seed )
+			fprintf(f, notes_seed, random_seed);
+				
 		for ( y = 0; y < ut->details_count; y++ ) {
 			if ( ut->details[y] ) {
 				for ( i = 0; i < ut->details[y]->notes_count; i++ ) {
