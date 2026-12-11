@@ -42,7 +42,7 @@ char *get_date_time(void) {
 }
 
 /* */
-int load_file_to_memory(const char *filename, char **result) {
+int load_file_to_memory(const char *filename, unsigned char **result) {
 	size_t size;
 	FILE *f;
 
@@ -56,7 +56,7 @@ int load_file_to_memory(const char *filename, char **result) {
 	fseek(f, 0, SEEK_END);
 	size = ftell(f);
 	fseek(f, 0, SEEK_SET);
-	*result = (char *)malloc((size+1)*sizeof**result);
+	*result = malloc((size+1)*sizeof**result);
 	if ( ! *result ) {
 		puts(err_out_of_memory);
 		fclose(f);
