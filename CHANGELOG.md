@@ -1,6 +1,11 @@
 # Changelog
 Changes to ONEFlux
 
+## Unreleased
+- ustar_cp (Change Point USTAR threshold) step now implemented in Python (`oneflux_steps/ustar_cp/`), translated from the MATLAB code, which was removed together with the compiled executables: MATLAB Compiler Runtime no longer needed. The random seed is fixed to 5489 (MATLAB's default state), the same random numbers as the original compiled program, and the step reproduces its output (arithmetic of MATLAB R2018a; 314/314 successful files of 602 site-years identical value by value, same failures).
+- `--mcr` is deprecated and ignored. The ustar_cp executable is no longer copied by `oneflux_steps/Makefile`.
+- New tests in `tests/test_ustar_cp.py`.
+
 ## v1.3.7-rc - 2026-09-06
 - Added filtering with ustar md method by @ARibecaJob in #141
 - Improve NEE proc output formatting by @ARibecaJob in #143

@@ -33,7 +33,7 @@ The outputs of each of these steps is saved to a sub-directories of a directory 
 - **`02_qc_auto/`**: output of data preparation procedures for next steps and automated flagging of data based on quality tests (this step is implemented in C, and source available under `../ONEFlux/oneflux_steps/qc_auto/`).
 - (*step 03* is part of a secondary visual inspection and not included in this codebase)
 - **`04_ustar_mp/`**: output of the Moving Point detection method for USTAR threshold estimation (this step is implemented in C, and source available under `../ONEFlux/oneflux_steps/ustar_mp/`).
-- **`05_ustar_cp/`**: output of the Change Point detection method for USTAR threshold estimation (this step is implemented in MATLAB, and source available under `../ONEFlux/oneflux_steps/ustar_cp/`).
+- **`05_ustar_cp/`**: output of the Change Point detection method for USTAR threshold estimation (this step is implemented in Python, source available under `../ONEFlux/oneflux_steps/ustar_cp/`; translated from the original MATLAB code).
 - **`06_meteo_era/`**: output of the downscaling of micromet data using the ERA-Interim dataset (this step is _optional_ and is currently not part of this codebase).
 - **`07_meteo_proc/`**: output of the micromet processing step, including gap-filling (this step is implemented in C, and source available under `../ONEFlux/oneflux_steps/meteo_proc/`).
 - **`08_nee_proc/`**: output of the NEE processing step, including gap-filling (this step is implemented in C, and source available under `../ONEFlux/oneflux_steps/nee_proc/`).
@@ -49,16 +49,26 @@ The outputs of each of these steps is saved to a sub-directories of a directory 
 
 A installation script is available in the form of a Makefile, which can be used in Linux (x86-64) systems; versions for Windows and Mac are planned but not available at this time.
 
-Running the command `$ make` in the source code folder will install all required Python dependencies, compile all C modules and install them in the user home directory under `~/bin/oneflux/` (gcc version 4.8 or later is required to compile the C modules), and will also copy to the same destination an executable compiled version of a Matlab code (see below how to install MCR and run this code). Also note that the Python modules for ONEFlux will not be installed, so the source code will need to be used directly to configure paths and call the main pipeline execution.
+Running the command `$ make` in the source code folder will install all required Python dependencies, compile all C modules and install them in the user home directory under `~/bin/oneflux/` (gcc version 4.8 or later is required to compile the C modules). Also note that the Python modules for ONEFlux will not be installed, so the source code will need to be used directly to configure paths and call the main pipeline execution.
 
 
-### Installing MCR to run compiled MATLAB code
+### ustar_cp step (Python implementation)
 
-A compiled version of the MATLAB code for the Change Point detection method for USTAR threshold estimation is available (under `../ONEFlux/oneflux_steps/ustar_cp/bin/`) and is copied into the executables directory along with the compiled version of the steps implemented in C. (_currently only a version for Linux x86-64 environment is available_)
+The Change Point detection method for USTAR threshold estimation (`05_ustar_cp/`) is implemented in Python (`oneflux_steps/ustar_cp/`), translated one-to-one from the original MATLAB code: **no MATLAB or MATLAB Compiler Runtime (MCR) installation is needed**. It reads and writes the same files as the former compiled program (`*_qca_ustar_*.csv` in, `<site>_uscp_<year>.txt` out) and requires only numpy and scipy. The MATLAB sources and the compiled executables were removed from the repository.
 
-To run this MATLAB compiled code, it is necessary to install the MATLAB Compiler Runtime toolset. It can be downloaded in the [MCR page](https://www.mathworks.com/products/compiler/matlab-runtime.html). **Version 2018a is required** (this version was used to compile the code). Follow the instructions in the download page to install MCR.
+The step uses the same random numbers as the original compiled program and, with the arithmetic of MATLAB R2018a (the version used to compile the original program), it reproduces its output: on 602 site-years of an ICOS run, success or failure of each year is the same, the 314 successful years give output files identical value by value (8 significant digits), and the 288 failing years fail with the same message. The step runs in a single process (about 15-25 seconds per site-year).
 
-The path to the newly installed MCR environment (e.g., `~/bin/matlab/v94/`) is a necessary input to the pipeline execution if this step is to be executed.
+It can also be run standalone:
+
+```
+python -m oneflux_steps.ustar_cp.launch <input-dir-with-qca_ustar-files> <output-dir> [--seed N] [--nboot 100]
+```
+
+The `--mcr` option of `runoneflux.py` is deprecated and ignored.
+
+#### Random numbers
+
+The bootstrap of `ustar_cp` draws random samples. The original MATLAB program did not draw a random seed: MATLAB starts from a fixed default state (Mersenne Twister, equivalent to `rng(5489)`), so the compiled program returned the same results at every launch. The Python step does the same: in the pipeline the seed is **fixed to 5489** (class attribute `USTAR_CP_SEED` of `PipelineUstarCP`; it can be changed with the `ustar_cp_seed` configuration entry), so the same input gives the same thresholds at every run. A single generator is shared by all the years of a site, in file-name order, so the result of a year depends on the years processed before it. In the standalone command the seed is set with `--seed N` (default 5489, equivalent to `rng(N)` in MATLAB).
 
 
 
@@ -90,7 +100,7 @@ optional arguments:
                         Logging file path
   --force-py            Force execution of PY partitioning (saves original
                         output, generates new)
-  --mcr MCR_DIRECTORY   Path to MCR directory
+  --mcr MCR_DIRECTORY   Deprecated and ignored (ustar_cp is implemented in Python)
   --recint {hh,hr}      Record interval for site
   --versionp VERSIONP   Version of processing
   --versiond VERSIOND   Version of data
@@ -122,7 +132,7 @@ Run all steps in the pipeline:
 - *--era-fy 1989*: first year of data for the ERA product
 - *--era-ly 2014*: last year of data for the ERA product
 ```
-python runoneflux.py all "../datadir/" US-ARc "US-ARc_sample_input" 2005 2006 -l fluxnet_pipeline_US-ARc.log --mcr ~/bin/matlab/v94/ --recint hh --era-fy 1989 --era-ly 2014
+python runoneflux.py all "../datadir/" US-ARc "US-ARc_sample_input" 2005 2006 -l fluxnet_pipeline_US-ARc.log --recint hh --era-fy 1989 --era-ly 2014
 ```
 
 
@@ -191,7 +201,7 @@ and the outputs will be generated, respectively, in the directories:
 
 - **Python version.** This code has been tested to work with Python 2.7; it should work under Python 3.5 or later as well, but this was not fully tested.
 
-- **MATLAB code.** The CPD friction velocity threshold estimation step requires an MCR environment configured to run MATLAB step compiled into executable (see [instructions](#installing-mcr-to-run-compiled-matlab-code) above)
+- **ustar_cp (CPD) step.** The CPD friction velocity threshold estimation step now runs in Python (no MCR needed); see [ustar_cp step (Python implementation)](#ustar_cp-step-python-implementation) above.
 
 - **Daytime partitioning method exceptions.** The current version of the implementation of the daytime flux partitioning method aimed at preserving the behavior of the code used to generate the FLUXNET2015 dataset. There are situations in which the non-linear least squares method fail for a window in the time series, stopping the execution. The solution implemented for the original implementation (mimicked in this version) would involve adding the failed window into a list of exception windows to be skipped when the execution is restarted. This is done automatically in this implementation, but is something that will be removed for future version, avoiding the failure conditions altogether.
 

@@ -56,9 +56,6 @@ USTAR_MP_SRC := bootstrapping.c dataset.c main.c parser.c ustar.c
 USTAR_MP_OBJ := $(USTAR_MP_SRC:.c=.o)
 USTAR_MP_BIN := $(join ${TGTDIR}, ustar_mp)
 
-USTAR_CP_SRC := $(join ${SRCDIR}, ustar_cp/bin/ustar_cp)
-USTAR_CP_BIN := $(join ${TGTDIR}, ustar_cp)
-
 GF_MDS_DIR := $(join ${SRCDIR}, tools/gf_mds/src/)
 GF_MDS_SRC := dataset.c main.c
 GF_MDS_OBJ := $(GF_MDS_SRC:.c=.o)
@@ -95,7 +92,7 @@ URE_OBJ := $(URE_SRC:.c=.o)
 URE_BIN := $(join ${TGTDIR}, ure)
 
 
-all: directories ${TXT2H_BIN} ${QC_AUTO_BIN} ${USTAR_MP_BIN} ${USTAR_CP_BIN} ${GF_MDS_BIN} ${SW_IN_POT_BIN} ${METEO_PROC_BIN} ${METEO_MDS_BIN} ${NEE_PROC_BIN} ${ENERGY_PROC_BIN} ${URE_BIN}
+all: directories ${TXT2H_BIN} ${QC_AUTO_BIN} ${USTAR_MP_BIN} ${GF_MDS_BIN} ${SW_IN_POT_BIN} ${METEO_PROC_BIN} ${METEO_MDS_BIN} ${NEE_PROC_BIN} ${ENERGY_PROC_BIN} ${URE_BIN}
 	@echo "\nBuild finished."
 
 .PHONY: all clean ${COMMON_TGT} directories
@@ -128,10 +125,6 @@ ${USTAR_MP_BIN}: ${COMMON_TGT}
 	cd ${USTAR_MP_DIR} ;\
 	${CC} -w -c ${USTAR_MP_SRC} ;\
 	${CC} ${USTAR_MP_OBJ} $(join ${COMMON_DIR}, ${COMMON_OBJ}) -w -lm -o ${USTAR_MP_BIN}
-
-${USTAR_CP_BIN}: ${COMMON_TGT}
-	@echo "\nCopying ${USTAR_CP_BIN}..."
-	${COPY} ${USTAR_CP_SRC} ${USTAR_CP_BIN};\
 
 ${GF_MDS_BIN}: ${COMMON_TGT}
 	@echo "\nBuilding ${GF_MDS_BIN}..."

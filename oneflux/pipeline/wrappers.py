@@ -42,6 +42,7 @@ from oneflux.partition.daytime import ONEFluxPartitionBrokenOptError
 from oneflux.pipeline.site_plots import gen_site_plots, get_dtype
 from oneflux.tools.partition_nt import run_partition_nt, PROD_TO_COMPARE, PERC_TO_COMPARE
 from oneflux.tools.partition_dt import run_partition_dt
+from oneflux_steps.ustar_cp import run_ustar_cp
 
 DEFAULT_LOGGING_FILENAME = 'report_{s}_{h}_{t}.log'.format(h=HOSTNAME, t=NOW_TS, s='{s}')
 
@@ -768,16 +769,21 @@ class PipelineUstarMP(object):
 class PipelineUstarCP(object):
     '''
     Class to control execution of ustar_cp step.
-    Executes Ustar Changing Point threshold estimation.
+    Executes Ustar Changing Point threshold estimation, using the Python
+    implementation in oneflux_steps/ustar_cp (translated from the original MATLAB
+    code; no MATLAB nor MATLAB Compiler Runtime needed). With the default random
+    seed (5489, MATLAB's default state) it writes the same files as the original
+    compiled program.
     '''
     USTAR_CP_EXECUTE = True
-    USTAR_CP_EX = "ustar_cp"
     USTAR_CP_DIR = "05_ustar_cp"
+    USTAR_CP_INPUT_DIR = "input"
     _OUTPUT_FILE_PATTERNS = [
         "{s}_uscp_????.txt",
         OUTPUT_LOG_TEMPLATE.format(t='*'),
     ]
-    USTAR_CP_MCR_DIR = None
+    USTAR_CP_NBOOT = 100
+    USTAR_CP_SEED = 5489 # fixed seed of the random draws: MATLAB's default state, reproduces the original compiled program (same value at every run)
 
     def __init__(self, pipeline):
         '''
@@ -789,46 +795,19 @@ class PipelineUstarCP(object):
         self.pipeline = pipeline
         self.label = 'ustar_cp'
         self.execute = self.pipeline.configs.get('ustar_cp_execute', self.USTAR_CP_EXECUTE)
-        self.ustar_cp_ex = self.pipeline.configs.get('ustar_cp_ex', os.path.join(self.pipeline.tool_dir, self.USTAR_CP_EX))
         self.ustar_cp_dir = self.pipeline.configs.get('ustar_cp_dir', os.path.join(self.pipeline.data_dir, self.USTAR_CP_DIR))
         self.ustar_cp_dir_fmt = self.ustar_cp_dir + os.sep
         self.output_file_patterns = [i.format(s=self.pipeline.siteid) for i in self._OUTPUT_FILE_PATTERNS]
         self.input_qc_auto_dir = self.pipeline.qc_auto.qc_auto_dir + os.sep
-        self.ustar_cp_mcr_dir = self.pipeline.configs.get('ustar_cp_mcr_dir', self.USTAR_CP_MCR_DIR)
+        self.ustar_cp_nboot = self.pipeline.configs.get('ustar_cp_nboot', self.USTAR_CP_NBOOT)
+        self.ustar_cp_seed = self.pipeline.configs.get('ustar_cp_seed', self.USTAR_CP_SEED)
+        self.ustar_cp_input_dir = os.path.join(self.ustar_cp_dir, self.USTAR_CP_INPUT_DIR)
         self.output_log = os.path.join(self.ustar_cp_dir, 'report_{t}.txt'.format(t=self.pipeline.run_id))
-        self.cmd_txt = ''
-        self.cmd_txt += 'cd "{o}"' + ' {cmd_sep} '
-        self.cmd_txt += 'mkdir input' + ' {cmd_sep} '
-        self.cmd_txt += '{cp} "{i}"*_ustar_*.csv ./input/' + ' {cmd_sep} '
-#        self.cmd_txt += '{cp} "{i}"*_ustar_*.csv .' + ' {cmd_sep} '
-        self.cmd_txt += '{cp} {c} .' + ' {cmd_sep} '
-#        self.cmd_txt += './{clocal} input/ > "{log}"' + ' {cmd_sep} '
-        self.cmd_txt += 'cd "{o}" {cmd_sep} ./{clocal} "{o}input/" "{o}"> "{log}"' + ' {cmd_sep} '
-        self.cmd_txt += '{dl} {clocal}'
-        self.cmd = self.cmd_txt.format(c=self.ustar_cp_ex,
-                                       clocal=os.path.basename(self.ustar_cp_ex),
-                                       i=self.input_qc_auto_dir,
-                                       o=self.ustar_cp_dir_fmt,
-                                       log=self.output_log,
-                                       cmd_sep=CMD_SEP,
-                                       cp=COPY,
-                                       dl=DELETE)
 
     def pre_validate(self):
         '''
         Validate pre-execution requirements
         '''
-        # check can run
-        if (os.name == 'posix'):
-            log.debug("Unix-based system detected, checking MCR")
-            if (self.ustar_cp_mcr_dir is None) or (not os.path.isdir(self.ustar_cp_mcr_dir)):
-                msg = "Value '{d}' is not a valid directory for MATLAB Compiler Runtime path, skipping pre-validate for {s} step".format(d=self.ustar_cp_mcr_dir, s=self.label)
-                log.error(msg)
-                return
-
-        # check executable
-        test_file(tfile=self.ustar_cp_ex, label='{s}.pre_validate'.format(s=self.label))
-
         # check dependency steps
         self.pipeline.qc_auto.post_validate()
 
@@ -852,52 +831,31 @@ class PipelineUstarCP(object):
 
         create_replace_dir(tdir=self.ustar_cp_dir, label='{s}.run'.format(s=self.label), suffix=self.pipeline.run_id, simulation=self.pipeline.simulation)
 
-        log.info('Execution command: {c}'.format(c=self.cmd))
+        log.info('Execution: oneflux_steps.ustar_cp.run_ustar_cp(input_dir={i}, output_dir={o}, nboot={n}, seed={sd})'.format(
+                 i=self.ustar_cp_input_dir, o=self.ustar_cp_dir, n=self.ustar_cp_nboot, sd=self.ustar_cp_seed))
         if self.pipeline.simulation:
             log.info('Simulation only, {s} execution command skipped'.format(s=self.label))
         else:
-            if self.run_ustarcp():
-                self.post_validate()
+            self.run_ustarcp()
+            self.post_validate()
         log.info('Pipeline {s} execution finished'.format(s=self.label))
 
     def run_ustarcp(self):
-        # on Unix systems, the MATLAB Compiler Runtime has to be configured first
-        if (os.name == 'posix'):
-            log.debug("Unix-based system detected, setting environment variables")
-            if (self.ustar_cp_mcr_dir is None) or (not os.path.isdir(self.ustar_cp_mcr_dir)):
-                msg = "Value '{d}' is not a valid directory for MATLAB Compiler Runtime path, skipping {s} step".format(d=self.ustar_cp_mcr_dir, s=self.label)
-                log.error(msg)
-                return False
-
-            ldlib = os.environ.get("LD_LIBRARY_PATH")
-            ldlib = ('' if ldlib is None else ldlib)
-            #mcr_jre_dir = "{h}/sys/java/jre/glnxa64/jre/lib/amd64".format(h=self.ustar_cp_mcr_dir) # MATLAB2012a only
-            new_ldlib = ":".join([os.path.join(self.ustar_cp_mcr_dir, "runtime/glnxa64"),
-                                   os.path.join(self.ustar_cp_mcr_dir, "bin/glnxa64"),
-                                   os.path.join(self.ustar_cp_mcr_dir, "sys/os/glnxa64"),
-                                   os.path.join(self.ustar_cp_mcr_dir, "sys/opengl/lib/glnxa64"),  # MATLAB2018a only
-                                   #os.path.join(mcr_jre_dir, "server"), # MATLAB2012a only
-                                   #os.path.join(mcr_jre_dir, "client"), # MATLAB2012a only
-                                   #mcr_jre_dir, # MATLAB2012a only
-                                   ])
-            new_ldlib = (new_ldlib if ldlib.strip() == '' else ldlib + ':' + new_ldlib)
-
-            ### MATLAB2018a
-            log.debug("Setting MCR_ROOT environment variable to '{d}'".format(d=self.ustar_cp_mcr_dir))
-            log.debug("Setting LD_LIBRARY_PATH environment variable to '{d}'".format(d=new_ldlib))
-            os.environ["MCR_ROOT"] = self.ustar_cp_mcr_dir
-            os.environ["LD_LIBRARY_PATH"] = new_ldlib
-
-            # ### MATLAB2012a
-            #log.debug("Setting MCR_HOME environment variable to '{d}'".format(d=self.ustar_cp_mcr_dir))
-            #log.debug("Setting MCR_JRE environment variable to '{d}'".format(d=mcr_jre_dir))
-            #log.debug("Setting LD_LIBRARY_PATH environment variable to '{d}'".format(d=new_ldlib))
-            #os.environ["MCR_HOME"] = self.ustar_cp_mcr_dir
-            #os.environ["MCR_JRE"] = mcr_jre_dir
-            #os.environ["LD_LIBRARY_PATH"] = new_ldlib
-
-        run_command(self.cmd)
-        return True
+        '''
+        Copies the qc_auto *_ustar_*.csv files into the step input directory, runs
+        the estimation on them and writes what the program prints into the step
+        report. A year that cannot be processed (e.g. not enough night data) does
+        not stop the step, as with the original compiled program: it simply has no
+        output file.
+        '''
+        test_create_dir(tdir=self.ustar_cp_input_dir, label='{s}.run'.format(s=self.label), simulation=self.pipeline.simulation)
+        copy_files_pattern(src_dir=self.input_qc_auto_dir, tgt_dir=self.ustar_cp_input_dir, file_pattern='*_ustar_*.csv',
+                           label='{s}.run'.format(s=self.label), simulation=self.pipeline.simulation)
+        exitcode = run_ustar_cp(input_dir=self.ustar_cp_input_dir, output_dir=self.ustar_cp_dir, log_file=self.output_log,
+                                nboot=self.ustar_cp_nboot, seed=self.ustar_cp_seed)
+        if exitcode != 0:
+            log.warning("{s}: some years could not be processed (see '{l}')".format(s=self.label, l=self.output_log))
+        return exitcode
 
 
 class PipelineMeteoERA(object):
