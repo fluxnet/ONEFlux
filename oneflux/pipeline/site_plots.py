@@ -468,7 +468,7 @@ def auxnee_plots(csv_path, out_path="aux_plots.png", hh_csv=None, yy_csv=None, l
     log.info("Plot created: '%s' (years: %s)", out_path, years)
     return out_path
 
-# to here
+
 def dict_plot(x_timestamps=None,x_data=None,var_name_mds=None,var_name_era=None,var_name_f=None,
                                             linestyle_mds=None,linewidth_mds=None,marker_mds=None,markersize_mds=None,
                                             linestyle_era=None,linewidth_era=None,marker_era=None,markersize_era=None,
@@ -563,8 +563,8 @@ def scatterRegrPlot(axes_gs = None,dict_v=None,x_name=None,x_name_qc=None,y_name
         qc_messages.append(qc_message)
         x[x_qc == x_u] = to_replace
         y[x_qc == x_u] = to_replace
-
-    # Remove the positions where at least one of the two arrays has numpy.nan
+    
+    # Remove the positions where at least one of the two arrays is numpy.nan
     mask = ~numpy.isnan(x) & ~numpy.isnan(y)
 
     axes_gs.set_ylabel('{l} (HH)'.format(l=y_name))
@@ -574,9 +574,9 @@ def scatterRegrPlot(axes_gs = None,dict_v=None,x_name=None,x_name_qc=None,y_name
         str_x = x_name.replace('_F_MDS','_MEAS')
     else:
         str_x = x_name + '_MEAS'
-
+        
     axes_gs.set_xlabel('{l} (HH)'.format(l=str_x))
-
+    
     # regression and correlation need at least 2 valid paired values: when there are
     # none (e.g. QC flag equal to -9999 everywhere) the plot is created empty and
     # reports the reason on the plot itself instead of stopping the pipeline
@@ -648,26 +648,8 @@ def scatterRegrPlot(axes_gs = None,dict_v=None,x_name=None,x_name_qc=None,y_name
 
         ax_inset.bar(categories, values, color=['#1f77b4', '#ff7f0e'], width=0.5)
 
-        #ax_inset.set_title("Zoom (x: 2-4)", fontsize=9)
-        #ax_inset.grid(True, linestyle=':')
-
-        """fig, ax = plt.subplots(figsize=(8, 5))
-
-        # Main plot
-        x = numpy.linspace(0, 5, 100)
-        ax.plot(x, x**2, label='x^2')
-        ax.set_title("Main Plot")
-
-        # Inset position relative to the FIGURE: [left, bottom, width, height]
-        # E.g.: 20% from the left, 50% from the bottom, 30% width, 30% height
-        ax_inset = fig.add_axes([0.2, 0.5, 0.3, 0.3])
-
-        # Plot Inset
-        ax_inset.plot(x, numpy.exp(x), color='green')
-        ax_inset.set_title("Inset Plot (Exp)", fontsize=9)
-        """
     return axes_gs
-    
+
 def plot_nee_unc(hh, dd, ww, mm, yy, title='', width=10, height=25, filename='nee.png', show=False, y_label=''):
     figure = pyplot.figure()
     figure.text(.5, .97, title, horizontalalignment='center', fontsize='x-large')
@@ -879,7 +861,7 @@ def plot_nee_unc(hh, dd, ww, mm, yy, title='', width=10, height=25, filename='ne
 
     if filename:
         canvas.print_figure(filename, dpi=DPI)
-        log.info("Plot created: '{f}'".format(f=filename))
+        log.debug("Saved '{f}'".format(f=filename))
 
     if show:
         pyplot.show()
@@ -1045,91 +1027,13 @@ def plot_meteo_unc(hh, dd, ww, mm, yy, title='', width=10, height=25, filename='
 
     if filename:
         canvas.print_figure(filename, dpi=DPI)
-        log.info("Plot created: '{f}'".format(f=filename))
+        log.debug("Saved '{f}'".format(f=filename))
 
     if show:
         pyplot.show()
 
     pyplot.close(figure)
 
-
-def plot_nee_uncHH(hh, dd, title='', width=10, height=25, filename='nee.png', show=False, y_label=''):
-    # plot METEO variables HH and DD (_*hhdd.png)
-    figure = pyplot.figure()
-    figure.text(.5, .97, title, horizontalalignment='center', fontsize='x-large')
-    figure.set_figwidth(width)
-    figure.set_figheight(height)
-#         figure.subplots_adjust(left=0.02, right=0.98, bottom=0.04, top=0.98, wspace=None, hspace=None)
-    canvas = FigureCanvas(figure)
-
-    gs = gridspec.GridSpec(20, 1)
-    gs.update(left=0.10, right=0.96, hspace=0.08, top=0.94, bottom=0.00)
-
-    # HH
-    log.debug("Plotting HH for '{f}'".format(f=filename))
-    if hh: xmin, xmax = hh['ts'][0], hh['ts'][-1]
-    else: xmin, xmax = None, None
-    hh_axis = pyplot.subplot(gs[0:8, 0])
-    hh_axis.set_ylabel('{l} (HH)'.format(l=y_label))
-#    hh_axis.get_xaxis().set_ticks([])
-    hh_axis.get_xaxis().tick_top()
-    hh_axis.set_xlim([xmin, xmax])
-    hh_axis_qc = pyplot.subplot(gs[8, 0])
-    hh_axis_qc.set_ylabel('QC')
-#    hh_axis_qc.get_xaxis().set_ticks([])
-    #hh_axis_qc.get_yaxis().set_ticks([])
-    hh_axis_qc.set_xlim([xmin, xmax])
-    hh_axis_empty = pyplot.subplot(gs[9, 0])
-    hh_axis_empty.set_axis_off()
-    if hh:
-        ts = hh['ts']
-        lines = hh['lines']
-        for l in lines:
-            hh_axis.plot_date(ts, l['data'], linestyle=l['linestyle'], linewidth=l['linewidth'], marker=l["marker"], markersize=l['markersize'], color=l['color'], label=l['label'])
-        hh_axis.legend(loc='best', prop={'size':8})
-        if "qc" in hh.keys():
-            qc = hh['qc']
-            zeros = numpy.zeros(len(ts), dtype='f8')
-            hh_axis_qc.fill_between(ts, zeros, qc['data'], color=qc['color'], facecolor=qc['color'], edgecolor=qc['color'], alpha=qc['alpha'], label=qc['label'])
-#            hh_axis_qc.bar(left=ts, height=qc['data'], width=4000.0 / len(qc['data']), align='center', color=qc['color'], edgecolor=qc['color'], alpha=qc['alpha'])
-        hh_axis_qc.set_ylim([0.0, 1.0])
-
-    # DD
-    log.debug("Plotting DD for '{f}'".format(f=filename))
-    if dd: xmin, xmax = dd['ts'][0], dd['ts'][-1]
-    else: xmin, xmax = None, None
-    dd_axis = pyplot.subplot(gs[10:18, 0])
-    dd_axis.set_ylabel('{l} (DD)'.format(l=y_label))
-    dd_axis.get_xaxis().set_ticks([])
-    dd_axis.set_xlim([xmin, xmax])
-    dd_axis_qc = pyplot.subplot(gs[18, 0])
-    dd_axis_qc.set_ylabel('QC')
-#    dd_axis_qc.get_xaxis().set_ticks([])
-    #dd_axis_qc.get_yaxis().set_ticks([])
-    dd_axis_qc.set_xlim([xmin, xmax])
-    dd_axis_empty = pyplot.subplot(gs[19, 0])
-    dd_axis_empty.set_axis_off()
-    if dd:
-        ts = dd['ts']
-        lines = dd['lines']
-        for l in lines:
-            dd_axis.plot_date(ts, l['data'], linestyle=l['linestyle'], linewidth=l['linewidth'], marker=l["marker"], markersize=l["markersize"], color=l['color'], label=l['label'])
-        dd_axis.legend(loc='best', prop={'size':8})
-        if "qc" in dd.keys():
-            qc = dd['qc']
-            zeros = numpy.zeros(len(ts), dtype='f8')
-            dd_axis_qc.fill_between(ts, zeros, qc['data'], color=qc['color'], facecolor=qc['color'], edgecolor=qc['color'], alpha=qc['alpha'], label=qc['label'])
-#            dd_axis_qc.bar(left=ts, height=qc['data'], width=4000.0 / len(qc['data']), align='center', color=qc['color'], edgecolor=qc['color'], alpha=qc['alpha'])
-        dd_axis_qc.set_ylim([0.0, 1.0])
-    
-    if filename:
-        canvas.print_figure(filename, dpi=DPI)
-        log.info("Plot created: '{f}'".format(f=filename))
-
-    if show:
-        pyplot.show()
-
-    pyplot.close(figure)
 
 def plot_nee_uncREF(hh, dd, hh2, dd2, title='', width=10, height=25, filename='nee.png', show=False, y_label=''):
     # plot METEO variables F vs ERA and F vs MDS (_*hhdd_ref.png)
@@ -1278,7 +1182,7 @@ def plot_nee_uncREF(hh, dd, hh2, dd2, title='', width=10, height=25, filename='n
 
     if filename:
         canvas.print_figure(filename, dpi=DPI)
-        log.info("Plot created: '{f}'".format(f=filename))
+        log.debug("Saved '{f}'".format(f=filename))
 
     if show:
         pyplot.show()
@@ -1353,81 +1257,13 @@ def plot_slopes(dict_slope, width=10, height=25, filename='nee.png', show=False)
     
     if filename:
         canvas.print_figure(filename, dpi=DPI)
-        log.info("Plot created: '{f}'".format(f=filename))
-
-    if show:
-        pyplot.show()
-
-    pyplot.close(figure)
-
-    
-"""
-plot_slopes(hh=dict_slope, 
-           title="{s} - {zz}".format(s=siteid,zz=var_name_main),
-            y_label=var_name_main,
-            filename=prodfile_figure_template.format(s=siteid, sd=sitedir, f='slopes', fy=first_year, ly=last_year, vd=version_data, vp=version_processing).replace('.png','_slopes.png'),
-            show=False)
-
-def plot_slopes(hh_dict, width=10, height=25, filename='nee.png', show=False):
-    figure = pyplot.figure()
-    figure.text(.5, .97, title, horizontalalignment='center', fontsize='x-large')
-    figure.set_figwidth(width)
-    figure.set_figheight(height)
-#         figure.subplots_adjust(left=0.02, right=0.98, bottom=0.04, top=0.98, wspace=None, hspace=None)
-    canvas = FigureCanvas(figure)
-
-    gs = gridspec.GridSpec(20, 1)
-    gs.update(left=0.10, right=0.96, hspace=0.08, top=0.94, bottom=0.00)
-
-    # HH  REF and MDS (skip _F)
-    log.debug("Plotting HH for '{f}'".format(f=filename))
-    for noV in ['_ERA','_MDS']:
-        if hh: xmin, xmax = hh['ts'][0], hh['ts'][-1]
-        else: xmin, xmax = None, None
-        if noV == '_ERA':
-            hh_axis = pyplot.subplot(gs[0:8, 0])
-        if noV == '_MDS':
-            hh_axis = pyplot.subplot(gs[10:18, 0])
-        hh_axis.set_ylabel('{l} (HH)'.format(l=y_label))
-    #    hh_axis.get_xaxis().set_ticks([])
-        hh_axis.get_xaxis().tick_top()
-        hh_axis.set_xlim([xmin, xmax])
-        hh_axis_qc = pyplot.subplot(gs[8, 0])
-        hh_axis_qc.set_ylabel('QC')
-    #    hh_axis_qc.get_xaxis().set_ticks([])
-        #hh_axis_qc.get_yaxis().set_ticks([])
-        hh_axis_qc.set_xlim([xmin, xmax])
-        if noV == '_ERA':
-            hh_axis_empty = pyplot.subplot(gs[9, 0])
-        if noV == '_MDS':
-            hh_axis_empty = pyplot.subplot(gs[19, 0])
-
-        hh_axis_empty.set_axis_off()
-        if hh:
-            #
-            ts = hh['ts']
-            lines = hh['lines']
-            for l in lines:
-                if l['label'].endswith(noV):
-                    continue
-                hh_axis.plot_date(ts, l['data'], linestyle=l['linestyle'], linewidth=l['linewidth'], marker=l["marker"], markersize=l['markersize'], color=l['color'], label=l['label'])
-            hh_axis.legend(loc='best', prop={'size':8})
-            if "qc" in hh.keys():
-                qc = hh['qc']
-                zeros = numpy.zeros(len(ts), dtype='f8')
-                hh_axis_qc.fill_between(ts, zeros, qc['data'], color=qc['color'], facecolor=qc['color'], edgecolor=qc['color'], alpha=qc['alpha'], label=qc['label'])
-    #            hh_axis_qc.bar(left=ts, height=qc['data'], width=4000.0 / len(qc['data']), align='center', color=qc['color'], edgecolor=qc['color'], alpha=qc['alpha'])
-            hh_axis_qc.set_ylim([0.0, 1.0])
-
-    if filename:
-        canvas.print_figure(filename, dpi=DPI)
         log.debug("Saved '{f}'".format(f=filename))
 
     if show:
         pyplot.show()
 
     pyplot.close(figure)
-"""
+
 def gen_site_plots(siteid, sitedir, version_data, version_processing, pipeline=None):
     log.info("Generation of plots for site {s} started".format(s=siteid))
 
@@ -2012,12 +1848,7 @@ def gen_site_plots(siteid, sitedir, version_data, version_processing, pipeline=N
                          y_label=var_name_main,
                          filename=prodfile_figure_template.format(s=siteid, sd=sitedir, f=var_name_main, fy=first_year, ly=last_year, vd=version_data, vp=version_processing),
                          show=False)
-            """TODO
-            plot_nee_uncHH(hh=hh, dd=dd, 
-               title="{s} - {zz}".format(s=siteid,zz=var_name_main),
-                 y_label=var_name_main,
-                 filename=prodfile_figure_template.format(s=siteid, sd=sitedir, f=var_name_main, fy=first_year, ly=last_year, vd=version_data, vp=version_processing).replace('.png','_hhdd.png'),
-                 show=False)"""
+
             if var_name_main in ["LW_IN","LW_IN_JSB","SW_IN","TA","VPD"]:
                 plot_nee_uncREF(hh=hh, dd=dd, hh2=hh2, dd2=dd2, 
                   title="{s} - {zz}".format(s=siteid,zz=var_name_main),
@@ -2047,139 +1878,10 @@ def gen_site_plots(siteid, sitedir, version_data, version_processing, pipeline=N
        filename=prodfile_figure_template.format(s=siteid, sd=sitedir, f='slopes', fy=first_year, ly=last_year, vd=version_data, vp=version_processing).replace('.png','_slopes.png'),
        show=False)
 
-    # "TS_F_MDS_*", "SWC_F_MDS_*" PLOTS
-    """
-    TS_F_MDS_1
-    TS_F_MDS_1_QC
-    SWC_F_MDS_1
-    SWC_F_MDS_1_QC
-
-    for des_var_name_main in ["TS_F_MDS","SWC_F_MDS"]:
-        cnt_v = 0
-        while (1):
-            # check "TS_F_MDS_*"
-            check_des_var_name_main = [x for x in columns if x.startswith(des_var_name_main)]
-            if len(check_des_var_name_main) == 0:
-                log.debug('no variable starts with: %s' % ( des_var_name_main ))
-                break
-            cnt_v = cnt_v + 1
-            var_name_main = '%s_%d' % (des_var_name_main,cnt_v)
-            if not var_name_main in columns:
-                log.debug('variable %s not exist, skipped' % ( var_name_main ))
-                continue
-            
-            var_name_mds = var_name_main
-            var_name_era = ''
-            var_name_f = ''
-            var_name_mds_qc = '%s_QC' % var_name_main
-
-            log.debug('create figure for variables: %s' % ( '; '.join([var_name_mds, var_name_era,var_name_f,var_name_mds_qc])) )
-
-            hh = dict_plot(x_timestamps=hh_timestamps,x_data=hh_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='',linewidth_mds=2,marker_mds='.',
-                linestyle_era='',linewidth_era=2,marker_era='.',
-                linestyle_f='',linewidth_f=2,marker_f='o',isHH=1
-            )
-            
-            dd = dict_plot(x_timestamps=dd_timestamps,x_data=dd_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='-',linewidth_mds=6,marker_mds='',
-                linestyle_era='-',linewidth_era=3,marker_era='',
-                linestyle_f='--',linewidth_f=1,marker_f='o'
-            )
-            ww = dict_plot(x_timestamps=ww_timestamps,x_data=ww_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='-',linewidth_mds=6,marker_mds='',
-                linestyle_era='-',linewidth_era=3,marker_era='',
-                linestyle_f='--',linewidth_f=1,marker_f='o'
-            )
-            mm = dict_plot(x_timestamps=mm_timestamps,x_data=mm_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='-',linewidth_mds=6,marker_mds='',
-                linestyle_era='-',linewidth_era=3,marker_era='',
-                linestyle_f='--',linewidth_f=1,marker_f='o'
-            )
-            yy = dict_plot(x_timestamps=yy_timestamps,x_data=yy_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='-',linewidth_mds=6,marker_mds='',
-                linestyle_era='-',linewidth_era=3,marker_era='',
-                linestyle_f='--',linewidth_f=1,marker_f='o'
-            )
-            
-            plot_meteo_unc(hh=hh, dd=dd, ww=ww, mm=mm, yy=yy,
-                         title="{s} - {zz}".format(s=siteid,zz=var_name_main),
-                         y_label=var_name_main,
-                         filename=prodfile_figure_template.format(s=siteid, sd=sitedir, f=var_name_main, fy=first_year, ly=last_year, vd=version_data, vp=version_processing),
-                         show=False)
-            del hh, dd,ww,mm,yy
-            var_name_mds_qc2 = '%s_F_QC' % var_name_main
-            for v_to_remove in [var_name_mds,var_name_era,var_name_f,var_name_mds_qc,var_name_mds_qc2]:
-                if v_to_remove == '':
-                    continue
-                if not v_to_remove in columns:
-                    continue
-                log.debug("remove %s from column name list" % v_to_remove)
-                columns.remove(v_to_remove)
-            log.debug("columns to plot (%d): %s" % (len(columns), '; '.join(columns)))
-            
-    # OTHER VARIABLES
-    while len(columns) > 0:
-        var_name_main = columns[1]
-        
-        var_name_mds = var_name_main
-        var_name_era = ''
-        var_name_f = ''
-        var_name_mds_qc = '%s_QC' % var_name_main
-        if not var_name_mds_qc in columns:
-            var_name_mds_qc = ''
-        
-        if ( (not var_name_mds == '')and(not var_name_era == '')and(not var_name_f == '')and(not var_name_mds_qc == '') ):
-            log.debug('create figure for variables: %s' % ( '; '.join([var_name_mds, var_name_era,var_name_f,var_name_mds_qc])) )
-            
-            hh = dict_plot(x_timestamps=hh_timestamps,x_data=hh_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='',linewidth_mds=2,marker_mds='.',
-                linestyle_era='',linewidth_era=2,marker_era='.',
-                linestyle_f='',linewidth_f=2,marker_f='o',isHH=1
-            )
-            dd = dict_plot(x_timestamps=dd_timestamps,x_data=dd_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='-',linewidth_mds=6,marker_mds='',
-                linestyle_era='-',linewidth_era=3,marker_era='',
-                linestyle_f='--',linewidth_f=1,marker_f='o'
-            )
-            ww = dict_plot(x_timestamps=ww_timestamps,x_data=ww_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='-',linewidth_mds=6,marker_mds='',
-                linestyle_era='-',linewidth_era=3,marker_era='',
-                linestyle_f='--',linewidth_f=1,marker_f='o'
-            )
-            mm = dict_plot(x_timestamps=mm_timestamps,x_data=mm_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='-',linewidth_mds=6,marker_mds='',
-                linestyle_era='-',linewidth_era=3,marker_era='',
-                linestyle_f='--',linewidth_f=1,marker_f='o'
-            )
-            yy = dict_plot(x_timestamps=yy_timestamps,x_data=yy_data,var_name_mds=var_name_mds,var_name_mds_qc = var_name_mds_qc,var_name_era=var_name_era,var_name_f=var_name_f,
-                linestyle_mds='-',linewidth_mds=6,marker_mds='',
-                linestyle_era='-',linewidth_era=3,marker_era='',
-                linestyle_f='--',linewidth_f=1,marker_f='o'
-            )
-            
-            plot_meteo_unc(hh=hh, dd=dd, ww=ww, mm=mm, yy=yy,
-                         title="{s} - {zz}".format(s=siteid,zz=var_name_main),
-                         y_label=var_name_main,
-                         filename=prodfile_figure_template.format(s=siteid, sd=sitedir, f=var_name_main, fy=first_year, ly=last_year, vd=version_data, vp=version_processing),
-                         show=False)
-            del hh, dd,ww,mm,yy
-        var_name_mds_qc2 = '%s_F_QC' % var_name_main
-        for v_to_remove in [var_name_mds,var_name_era,var_name_f,var_name_mds_qc,var_name_mds_qc2]:
-            if v_to_remove == '':
-                continue
-            if not v_to_remove in columns:
-                continue
-            log.debug("remove %s from column name list" % v_to_remove)
-            columns.remove(v_to_remove)
-        log.debug("columns to plot (%d): %s" % (len(columns), '; '.join(columns)))
-    """
-
     auxnee_plots(
         csv_path=os.path.join(os.path.dirname(prodfile_figure_template),
-PRODFILE_AUX_TEMPLATE_F.format(s=siteid, aux="BIF", fy=first_year, ly=last_year, vd=version_data, vp=version_processing)),#args.out_dir,
- #PRODFILE_AUX_TEMPLATE, #args.csv_path,
-        out_path=prodfile_figure_template.format(s=siteid, sd=sitedir, f="USTAR_PERCENTILES", fy=first_year, ly=last_year, vd=version_data, vp=version_processing),#args.out_dir,
+            PRODFILE_AUX_TEMPLATE_F.format(s=siteid, aux="BIF", fy=first_year, ly=last_year, vd=version_data, vp=version_processing)),
+         out_path=prodfile_figure_template.format(s=siteid, sd=sitedir, f="USTAR_PERCENTILES", fy=first_year, ly=last_year, vd=version_data, vp=version_processing),
         hh_csv=hh_filename, #args.hh_csv,
         yy_csv=yy_filename, #args.yy_csv,
         #log_level=args.log_level,
@@ -2187,9 +1889,7 @@ PRODFILE_AUX_TEMPLATE_F.format(s=siteid, aux="BIF", fy=first_year, ly=last_year,
         siteid=siteid
     )
 
-
     log.info("Generation of plots for site {s} finished".format(s=siteid))
 
 if __name__ == '__main__':
     sys.exit("ERROR: cannot run independently")
-
