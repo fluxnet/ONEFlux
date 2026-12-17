@@ -42,7 +42,7 @@ if __name__ == '__main__':
     parser.add_argument('--prod', metavar="PROD", help="List of products to be processed", dest='prod', type=str, choices=PROD_TO_COMPARE, action='append', nargs='*')
     parser.add_argument('-l', '--logfile', help="Logging file path", type=str, dest='logfile', default=DEFAULT_LOGGING_FILENAME)
     parser.add_argument('--force-py', help="Force execution of PY partitioning (saves original output, generates new)", action='store_true', dest='forcepy', default=False)
-    parser.add_argument('--mcr', help="Path to MCR directory", type=str, dest='mcr_directory', default=None)
+    parser.add_argument('--mcr', help="Deprecated and ignored (the ustar_cp step is now implemented in Python and does not need the MATLAB Compiler Runtime)", type=str, dest='mcr_directory', default=None)
     parser.add_argument('--ts', help="Timestamp to be used in processing IDs", type=str, dest='timestamp', default=NOW_TS)
     parser.add_argument('--recint', help="Record interval for site", type=str, choices=['hh', 'hr'], dest='recint', default='hh')
     parser.add_argument('--versiond', help="Version of data (hardcoded default)", type=str, dest='versiond', default=str(VERSION_METADATA))
@@ -85,6 +85,8 @@ if __name__ == '__main__':
     msg += ", nt_skip ({i})".format(i=args.nt_skip)
     msg += ", dt_skip ({i})".format(i=args.dt_skip)
     log.debug(msg)
+    if args.mcr_directory is not None:
+        log.warning("--mcr is deprecated and ignored: the ustar_cp step runs in Python (no MATLAB Compiler Runtime needed)")
 
     # start execution
     try:
